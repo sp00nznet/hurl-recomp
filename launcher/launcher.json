@@ -1,0 +1,17 @@
+{
+  "title": "H.U.R.L.",
+  "repo": "sp00nznet/hurl-recomp",
+  "accent": "#f2b500",
+  "note": {
+    "default": "The build takes a minute or two and about 300 MB. Python (with pefile and capstone) and the Visual Studio Build Tools with clang-cl (about 4 GB, 15 to 30 minutes more) are installed if they are missing. Choose your H.U.R.L. CD, a .zip with an image of it, or the folder holding the image (.iso, or .cue and .bin)."
+  },
+  "game": {
+    "name": "H.U.R.L. (DOS CD)",
+    "files": ["H.EXE|*.iso|*.cue|*hurl*.zip"]
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "default": ["cmd", "/c", "Setup.cmd", "-Yes", "-GameDir", "{game}"]
+  },
+  "play": "HURL.lnk"
+}

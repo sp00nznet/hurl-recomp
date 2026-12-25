@@ -1,0 +1,11 @@
+# Changelog
+
+## [Unreleased]
+
+- `tools/unpack.py` lays out the CD, from the disc, an image of it or a zip with the image.
+- `H.EXE` lifted with 0 errors.
+- The host: the installed folder as `C:\HURL`, pcrecomp's window and pad keys, headless runs with a mailbox.
+- `sound.c` answers the game's sound drivers, DIGPAK and MIDPAK, itself: effects and music with no driver to install.
+- One turn of the game's loop to a step of the game, so turning no longer depends on the PC.
+- `--route` walks a level by script; `tests/level1.route` plays the first one.
+- `Setup.cmd` and the launcher's files.
