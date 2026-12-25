@@ -51,8 +51,15 @@ look 33 34
 key space
 wait 0.8
 go 33 33
-go 39 33
-go 39 34
+go 37 33
+go 37 34
+look 40 34
+key alt 0.1
+key alt 0.1
+key alt 0.1
+key alt 0.1
+key alt 0.1
+wait 3
 cmd shot c6.bmp
 go 40 34
 look 41 34

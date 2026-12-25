@@ -202,7 +202,7 @@ static void route_step(void) {
                 if (*route[iroute].op == 'g' && dist < 150 && abs(turn) > 780) { want[0] = want[1] = 0; want[4] = 1; }    /* past it: back */
                 still = x == lx && y == ly && (want[2] || want[4]) ? still + 1 : 0;
                 if (still > 15) { side = 12; still = 0; if (route[iroute].op[0] == 'g' && ++stuck > 5) done = 1; printf("[route] %.1fs stuck at %d,%d on line %d\n", t, x, y, iroute + 1); }
-                if (side) { want[stuck & 1] = side > 6; want[!(stuck & 1)] = 0; want[2] = side <= 9; want[4] = 0; want[5] = side == 11; side--; }     /* a door, or round it */
+                if (side) { want[stuck & 1] = side > 6; want[!(stuck & 1)] = 0; want[2] = side <= 9; want[4] = 0; want[5] = side == 11; want[3] = side == 12; side--; }     /* a door, an animal, or round it */
             }
         }
         if (done) { printf("[route] %.1fs line %d done: %s %s at %d,%d\n", t, iroute + 1, route[iroute].op, route[iroute].arg, x, y); iroute++; been = stuck = still = side = 0; }
@@ -232,7 +232,10 @@ void hurl_turn(void (*lifted)(void)) {
     turned = now_s();
     watch();
     if (nroute) route_step();
-    while (!no_pace && (uint32_t)(G32(0x421CD0) - last) < 3 && !dos32_quit) dos32_idle(0.001);
+    while (!no_pace && (uint32_t)(G32(0x421CD0) - last) < 3 && !dos32_quit) {
+        if (!dos32_virtual_clock) Sleep(1);
+        dos32_idle(dos32_virtual_clock ? 0.001 : 0);
+    }
     last = G32(0x421CD0);
 }
 
@@ -379,6 +382,7 @@ static void on_poll(void) {
         if (t > turned + 0.2) {       /* a level's pictures are taken when done, in hurl_turn */
             take_picture();
             if (iroute < nroute && turned >= 0) route_step();       /* a machine's menu, or the pause */
+            if (!dos32_virtual_clock) Sleep(8);      /* the menus spin until a key comes */
         }
         if (dos32_virtual_clock) { sound_advance(t); script_step(); }
     }
