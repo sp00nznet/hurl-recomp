@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.0] - 2026-12-26
 
 - `tools/unpack.py` lays out the CD, from the disc, an image of it or a zip with the image.
 - `H.EXE` lifted with 0 errors.
