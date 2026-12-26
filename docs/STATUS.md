@@ -10,7 +10,7 @@ run or a window on a Windows VM.
 | Logo film, title, menu, About, The Story So Far | work |
 | New Game | works: the briefing, then level 1 |
 | Moving, Ctrl to sidestep, turning round, the map, pause, floors off, `+` and `-` for the music | work |
-| Level 1 | played by a script: it picks up trash and the green key, buys balloons, washes a duck in five of them and opens a door. Its exit has not been reached yet |
+| Level 1 | played by a script from its start to its exit, and on into level 2: trash picked up for money, both keys, balloons from the machine, two ducks washed with them, a pig hit to get it out of the way, four doors (two of them locked), the exit. That run used the game's own `-g` switch, under which nothing sticks to you; without it the same walk ended in "You've been slobbed!" |
 | Levels 2 to 10 | each starts and draws, by the game's own `-l` switch. Nobody has played them |
 | Getting dirty, "You've been slobbed!" | works |
 | Saving and loading | work: a game saved in the first slot, with its small picture, loads from the level's menu and from the main menu after a restart, with the player where he was |
@@ -20,7 +20,7 @@ run or a window on a Windows VM.
 | The window | works on a VM's desktop: scalings, vivid color, F11 fullscreen, F10's menu, settings kept in `hurl.ini`; what is changed under `--classic` is kept apart. That desktop has no graphics card: Direct3D ran in software |
 | The mouse | works in the window: turning, walking, the button throws |
 | An Xbox pad | works with a stand-in for XInput: menus, walking, throwing, choosing what to throw, the map, the menu |
-| `Setup.cmd` | not yet tried on a machine of its own |
+| `Setup.cmd` | works from a fresh clone on a Windows VM, from the zip, tools already there: it fetched pcrecomp from GitHub, built in 39 s, and the exe it built walked in level 1. Installing the tools, and the launcher, are untested |
 | A real screen, a real pad, a listener | untested |
 | `SETD.EXE`, `SETM.EXE` and the disc's sound drivers | not run: the host answers in their place |
 | Linux, macOS | no |

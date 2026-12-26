@@ -9,7 +9,7 @@ Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain: its LE
 and its DOS/4GW host (`runtime/dos32`) answers DOS, DPMI, the VGA, the timer, the keyboard and the mouse. The host
 comes from the [Extreme Pinball](https://github.com/sp00nznet/expinball-recomp) recomp.
 
-![Level 1](docs/screenshots/level1.png)
+![A duck in the trailer park](docs/screenshots/duck.png)
 
 ## What it adds
 
@@ -69,8 +69,8 @@ Pick up trash: it is money, and the machines that say *Trade 4 Trash* sell ballo
 
 ## Status
 
-**It is playable.** The logo, the menus, all ten levels, saving, the music and the effects work in test runs. Part of the first level is played by
-a script; the others were only started. Nobody has played it on a real screen, or listened, yet.
+**It is playable.** The logo, the menus, all ten levels, saving, the music and the effects work in test runs. A script plays the first
+level to its exit and into the second; the others were only started. Nobody has played it on a real screen, or listened, yet.
 
 The full table is [docs/STATUS.md](docs/STATUS.md).
 
@@ -81,6 +81,7 @@ Real output of the recompiled program, saved from the game's own framebuffer.
 | | |
 |---|---|
 | ![The title](docs/screenshots/title.png) | ![The menu](docs/screenshots/menu.png) |
+| ![Level 1](docs/screenshots/level1.png) | ![The machine](docs/screenshots/machine.png) |
 | ![Level 5](docs/screenshots/level5.png) | ![Level 6](docs/screenshots/level6.png) |
 
 ## Documentation

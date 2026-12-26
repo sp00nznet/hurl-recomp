@@ -1,5 +1,5 @@
 # Level 1 from start to exit: what lies about, for money; the green key; balloons from the machine; two ducks washed;
-# through the green door for the red key, and through the red door to the exit.
+# through the green door for the red key, and back to the red door and the exit.
 wait 0.5
 go 28 32
 go 28 36
@@ -77,9 +77,29 @@ wait 0.8
 go 56 51
 go 57 51
 cmd shot c8.bmp
-go 57 52
-go 58 52
-go 58 53
+go 56 51
+go 56 49
+look 56 48
+key space
+wait 0.8
+go 56 47
+go 56 41
+go 54 41
+go 54 34
+go 42 34
+look 41 34
+key space
+wait 0.8
+go 37 34
+go 37 33
+go 33 33
+look 33 34
+key space
+wait 0.8
+go 33 36
+go 32 36
+go 32 45
+go 38 45
 go 38 53
 cmd shot c9.bmp
 go 38 53

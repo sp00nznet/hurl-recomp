@@ -38,10 +38,10 @@ guest dword, hex), `obj N` (an object of the level), `dump FILE`, `where`, `vga`
 
 ```
 set DOS32_EPOCH=800000000
-build\hurl.exe --fast --args -n --seconds 420 --keys 3:enter --route tests\level1.route --watch w.txt
+build\hurl.exe --fast --args "-n -g" --seconds 300 --keys 3:enter --route tests\level1.route --watch w.txt
 ```
 
 A route is a text file, a step to a line: `go X Y` walks to a cell of the map, `look X Y` turns to one, `into X Y`
 walks until something other than the level is on the screen, `clean N` follows object N and throws until it is clean,
 `key NAME S`, `wait S`, and `cmd LINE` for a line of the mailbox (`cmd shot a.bmp`). When a walk is stuck it tries
-Space, for a door, and steps aside. `tests/level1.route` plays the first level; its last part, to the exit, is not proven yet.
+Space, for a door, and steps aside. `tests/level1.route` plays the first level from its start to its exit; give it `--args "-n -g"`, as it takes no care to stay clean.

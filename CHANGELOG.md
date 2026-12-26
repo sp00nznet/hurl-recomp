@@ -7,5 +7,5 @@
 - The host: the installed folder as `C:\HURL`, pcrecomp's window and pad keys, headless runs with a mailbox.
 - `sound.c` answers the game's sound drivers, DIGPAK and MIDPAK, itself: effects and music with no driver to install.
 - One turn of the game's loop to a step of the game, so turning no longer depends on the PC.
-- `--route` walks a level by script; `tests/level1.route` plays the first one.
+- `--route` walks a level by script; `tests/level1.route` plays the first one to its exit.
 - `Setup.cmd` and the launcher's files.
