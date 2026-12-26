@@ -15,7 +15,8 @@ run or a window on a Windows VM.
 | Getting dirty, "You've been slobbed!" | works |
 | Saving and loading | work: a game saved in the first slot, with its small picture, loads from the level's menu and from the main menu after a restart, with the player where he was |
 | Winning | the ending is shown by the game's own cheat key; not reached by playing |
-| Pace | 18.2 turns a second, 55 ms each, 58 at most in 20 s of play without a window. In a window on a VM without a graphics card, 7 of 421 took over 70 ms |
+| Pace | 18.2 turns a second, 55 ms each, 58 at most in 20 s of play without a window. In a window on a VM without a graphics card, two runs of 23 s had no turn over 73 ms; a third, on a busy machine, had one of 1.8 s |
+| Rest | without a window, on a VM: the title takes no measurable part of a CPU core, the menu 40 %, a level 16 % |
 | Music and effects | work, by measurement of the mix, not by ear: 181 timbres load from `FAT.OPL`; the logo's, title's and level's songs play, and the title's menu is silent, as the program asks for no song there; with the music turned down to nothing, the clips stand alone at the moments of throws and hits |
 | The window | works on a VM's desktop: scalings, vivid color, F11 fullscreen, F10's menu, settings kept in `hurl.ini`; what is changed under `--classic` is kept apart. That desktop has no graphics card: Direct3D ran in software |
 | The mouse | works in the window: turning, walking, the button throws |
