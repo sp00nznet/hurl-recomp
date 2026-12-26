@@ -1,20 +1,23 @@
 # Level 9, played with "-n -g -l9": its keys, and out into level 10.
-wait 0.5
+wait 0.2
 cmd poke 4235D0 6363
 key alt
-wait 0.5
+wait 0.2
 to 17 28
 cmd shot key13.bmp
 to 8 52
 cmd shot key11.bmp
 to 62 41
+wait 1.5
+to 62 41
 look 63 41
-key up 0.3
 key space
 wait 2
+key up 0.1
+look 63 41
 key space 0.4
-wait 3
-cmd shot exit.bmp
+wait 2
+key up 0.3
 look 63 41
 key space
 wait 4
