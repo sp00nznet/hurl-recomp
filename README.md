@@ -19,12 +19,19 @@ comes from the [Extreme Pinball](https://github.com/sp00nznet/expinball-recomp) 
   nothing to choose.
 - **A window of its own.** F11 or Alt+Enter is fullscreen, F12 goes through the scalings, F9 is vivid
   color, F10 the settings menu. The picture keeps its 4:3 shape, and what you choose is saved in `hurl.ini`.
+- **A sharper view**, in the F10 menu: the 3D view with 2, 3 or 4 times the pixels each way, drawn from the
+  game's own maps and bitmaps. Walls and floors far off are clear instead of crumbled; the art is as it was.
+- **A wider view**: 16:9, with more of the level at the sides. The gauges stay in the middle.
+- **Smooth motion**: up to 60 pictures a second, drawn between the game's 18 steps. The game itself goes at its own
+  rate, and what you see is up to a twentieth of a second later than without it.
 - **An Xbox pad.** The left stick or the d-pad walks, the right trigger throws, X opens doors and works machines,
   the bumpers and Y pick what you throw, A chooses in the menus and turns you round, the left trigger sidesteps,
   Start is the menu, Back the map. `controller.ini` beside the program changes the buttons.
-- `--classic` starts with plain pixels and natural color, whatever the settings say.
+- `--classic` starts with plain pixels, natural color and the game's own view, whatever the settings say, and leaves
+  them alone.
 
-Otherwise the game is untouched: the same levels, rules and look.
+The sharper, wider and smooth views are off until you choose them. None of them changes the game: the same script with
+each of them leaves the same memory. Otherwise it is untouched: the same levels, rules and look.
 
 ## Getting Started
 
@@ -69,8 +76,10 @@ Pick up trash: it is money, and the machines that say *Trade 4 Trash* sell ballo
 
 ## Status
 
-**It is playable.** The logo, the menus, all ten levels, saving, the music and the effects work in test runs. A script plays the first
-level to its exit and into the second; the others were only started. Nobody has played it on a real screen, or listened, yet.
+**It works by every test, and nobody has played it by hand yet.** All testing so far was by script, on virtual machines
+without a graphics card or speakers: the logo, the menus, all ten levels, saving, the music and the effects. Scripts
+play levels 1 and 9 to their exits with the game's own `-g` switch on, under which nothing sticks to you, and walk
+most of the others. If you play it, please say how it goes.
 
 The full table is [docs/STATUS.md](docs/STATUS.md).
 
@@ -83,6 +92,10 @@ Real output of the recompiled program, saved from the game's own framebuffer.
 | ![The title](docs/screenshots/title.png) | ![The menu](docs/screenshots/menu.png) |
 | ![Level 1](docs/screenshots/level1.png) | ![The machine](docs/screenshots/machine.png) |
 | ![Level 5](docs/screenshots/level5.png) | ![Level 6](docs/screenshots/level6.png) |
+
+Level 5 again, with the sharper and the wider view:
+
+![Level 5, four times the pixels, 16:9](docs/screenshots/wide.png)
 
 ## Documentation
 

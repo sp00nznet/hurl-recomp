@@ -47,3 +47,5 @@ through the doors, throws at an animal in front of it and turns off to a raincoa
 walks until something other than the level is on the screen, `clean N` follows object N and throws until it is clean,
 `key NAME S`, `wait S`, and `cmd LINE` for a line of the mailbox (`cmd shot a.bmp`). When a walk is stuck it tries
 Space, for a door, and steps aside. `tests/level1.route` plays the first level from its start to its exit; give it `--args "-n -g"`, as it takes no care to stay clean.
+`tests/level4.route`, `level5.route` and `level9.route` go with `-n -g -l4` and so on, 800 s: they start with 99 balloons and soaps, as
+a player who came from the levels before would have some.

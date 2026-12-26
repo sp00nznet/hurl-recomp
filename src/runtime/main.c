@@ -282,40 +282,54 @@ static void route_step(void) {
             dos32_key(sc, 1); held_key = sc; release_at = t + hold; route_wait = release_at + 0.4; done = 1;
         } else if (t > turned + 0.2) done = !strcmp(route[iroute].op, "into");
         else if (!strcmp(route[iroute].op, "to")) {
-            static int cell, near_it, throwing, beat, ex, ey, door, ok, aim, aside, knock;
-            int cx = x >> 6, cy = y >> 6, tx = route[iroute].a, ty = route[iroute].b, dirt = *(int16_t*)dos32_mem(0x421E7A), foe = 0, px, py;
+            static int cell, near_it, throwing, beat, ex, ey, door, ok, aim, aside, knock, least, loose, line = -1;
+            int cx = x >> 6, cy = y >> 6, tx = route[iroute].a, ty = route[iroute].b, dirt = *(int16_t*)dos32_mem(0x421E7A), foe = 0, px, py, ax = 0, ay = 0, a, b, c, d;
+            static double again, since;
             double best = 1e9;
             if (dirt >= 40) for (int k = 16; k < 22; k++) {          /* what cleans: 16 to 21 in every level's list */
                 uint32_t o = (uint32_t)G32(ae + 0xE464 + 4 * k);
                 if (!o || !*dos32_mem(o)) continue;
-                int qx = G32(o + 3) >> 22, qy = G32(o + 5) >> 22, a, b, c, d = way(cx, cy, qx, qy, 0, &a, &b, &c);
-                if (d && (d += *dos32_mem(o + 0xB) == 10 ? 40 : 0) < best) { best = d; tx = qx; ty = qy; }      /* a towel is not much */
+                int qx = G32(o + 3) >> 22, qy = G32(o + 5) >> 22;
+                d = way(cx, cy, qx, qy, 0, &a, &b, &c);
+                if (d && d < (*dos32_mem(o + 0xB) == 10 ? 30 : best)) { best = d; tx = qx; ty = qy; }      /* a towel is not much */
             }
             if (cell != cy * 64 + cx || ++beat % 16 == 0) { cell = cy * 64 + cx; ok = way(cx, cy, tx, ty, 1, &ex, &ey, &door); }
-            if (cx == route[iroute].a && cy == route[iroute].b && abs(x - cx * 64 - 32) < 20 && abs(y - cy * 64 - 32) < 20) done = 1;
+            if (ok < least || t > since + 5 || line != iroute) {        /* no nearer in five seconds: the other way of going */
+                loose = line == iroute && ok >= least && !loose;
+                least = ok; since = t; line = iroute;
+            }
+            if (cx == route[iroute].a && cy == route[iroute].b) done = 1;
             else if (!ok) { printf("[route] %.1fs line %d: no way from %d,%d to %d,%d\n", t, iroute + 1, cx, cy, tx, ty); done = 1; }
             else {
                 px = ex * 64 + 32; py = ey * 64 + 32; aside = 0;
-                if (ex != cx && abs(y - cy * 64 - 32) > 14) { aside = 1; px = cx * 64 + 32 + (ex > cx ? 12 : -12); py = cy * 64 + 32; }       /* to the middle of the way first */
-                if (ey != cy && abs(x - cx * 64 - 32) > 14) { aside = 1; py = cy * 64 + 32 + (ey > cy ? 12 : -12); px = cx * 64 + 32; }
+                if (door >= 0) {                                     /* one tap of a key is a cell and more: straight on, near its middle */
+                    int off = ex != cx ? y - cy * 64 - 32 : x - cx * 64 - 32;
+                    off = off > 16 ? 16 : off < -16 ? -16 : off;
+                    if (ex != cx) py += off; else px += off;
+                } else if (loose) ;
+                else if (ex != cx && abs(y - cy * 64 - 32) > 14) { aside = 1; px = cx * 64 + 32 + (ex > cx ? 12 : -12); py = cy * 64 + 32; }       /* to the middle of the way first */
+                else if (ey != cy && abs(x - cx * 64 - 32) > 14) { aside = 1; py = cy * 64 + 32 + (ey > cy ? 12 : -12); px = cx * 64 + 32; }
                 best = 260; aim = 0;
                 for (int k = 1; k < 255; k++) {                      /* an animal, close */
                     uint32_t o = (uint32_t)G32(ae + 0xE464 + 4 * k);
                     if (!o || !*dos32_mem(o)) continue;
                     int kind = *dos32_mem(o + 0xB), fx = G32(o + 3) >> 16, fy = G32(o + 5) >> 16;
-                    double d = hypot(fx - x, fy - y);
-                    if (((kind >= 1 && kind <= 4) || kind == 14) && d < best) { best = d; aim = near_angle(fx - x, fy - y, face); foe = 1; }
+                    double off = hypot(fx - x, fy - y);
+                    if (kind != 1 && *(int16_t*)dos32_mem(0x421F9F + 5 * k) <= 0) continue;     /* washed; a pig never is */
+                    if (((kind >= 1 && kind <= 4) || kind == 14) && off < best) { best = off; ax = fx >> 6; ay = fy >> 6; aim = near_angle(fx - x, fy - y, face); foe = 1; }
                 }
                 int turn = near_angle(px - x, py - y, face), dist = abs(px - x) + abs(py - y);
                 if (near_it > 0) near_it--;
-                else if (foe && best < 140 && still > 6 && *dos32_mem(0x4235D0) + *dos32_mem(0x4235D1)) near_it = 30, still = 0;
-                if (near_it && foe) turn = aim;                      /* it stands in the way: at it */
+                else if (foe && best < 200 && t > again && !knock && *dos32_mem(0x4235D0) + *dos32_mem(0x4235D1) &&
+                         (d = way(cx, cy, ax, ay, 0, &a, &b, &c)) && d < 40) near_it = 14, again = t + 2.5;
+                if (!foe) near_it = 0;
+                if (near_it) turn = aim;                             /* it comes too close: at it */
                 want[0] = turn < -24; want[1] = turn > 24;
                 want[2] = !near_it && abs(turn) < (dist < 100 ? 50 : 100) && dist > speed * 2;
-                if (door >= 0 && !aside && dist < 80 && abs(turn) < 60) { want[2] = dist > 60 || knock > 14; want[5] = knock < 3; knock = (knock + 1) % 44; }     /* it takes its time to open */
+                if (door >= 0 && !aside && dist < 80 && abs(turn) < 60) { want[2] = dist > 66 || knock > 14; want[5] = knock < 3; knock = (knock + 1) % 44; }     /* it takes its time to open */
                 else knock = 0;
                 want[3] = foe && abs(aim) < 40 && best < 240 && ++throwing % 6 < 2;
-                still = x == lx && y == ly && want[2] ? still + 1 : near_it ? still : 0;
+                still = x == lx && y == ly && want[2] && (!knock || knock > 26) ? still + 1 : near_it ? still : 0;
                 if (still > 8) {
                     still = 0; side = 10; ++stuck;
                     if (in_the_way[ey * 64 + ex] < 100) in_the_way[(cy + (ey > cy) - (ey < cy)) * 64 + cx + (ex > cx) - (ex < cx)] += 8;

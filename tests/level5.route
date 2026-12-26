@@ -1,0 +1,26 @@
+# Level 5, played with "-n -g -l5": its three keys, and out into level 6.
+wait 0.9
+cmd poke 4235D0 6363
+key alt
+wait 0.9
+to 36 47
+cmd shot key13.bmp
+to 15 9
+cmd shot key12.bmp
+to 44 30
+cmd shot key11.bmp
+to 23 7
+wait 1
+to 23 6
+wait 1.5
+to 23 6
+look 23 5
+key space
+wait 2
+key up 0.1
+look 23 5
+key space 0.4
+wait 3
+cmd shot exit.bmp
+wait 3
+cmd shot next.bmp
