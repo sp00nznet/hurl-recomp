@@ -15,6 +15,7 @@
  *          [--seconds S] [--watchdog S] [--shot S FILE]... [--keys "S:key,..."]
  *          [--mailbox FILE] [--log] [--mute] [--wav FILE] [--watch FILE] [--route FILE] [--fast] [--no-pace]
  *          [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--classic] [--gdi] [--no-pad]
+ *          [--sharp 1..4] [--wide] [--smooth]
  *
  * --keys presses a key (or does what a line of the mailbox does, "40:peek 421CD0 1") at S seconds: enter
  * space esc up down left right ctrl alt shift rshift tab f1..f10, 0..9, a..z; key+S holds it S seconds, +key
@@ -34,6 +35,7 @@
 #include "dos32.h"
 #include "audio.h"
 #include "sound.h"
+#include "view.h"
 #include "present/present.h"
 
 extern const uint32_t recomp_image_base, recomp_image_size, recomp_image_stack, recomp_entry_va;
@@ -56,21 +58,67 @@ static double now_s(void);
 
 /* The picture, taken on the game's thread when it is whole: a level's once a turn (hurl_turn), a menu's
  * or a film's 70 times a second (on_poll). */
-#define PIC_W 320
-#define PIC_H 240
+#define PIC_W (426 * 4)
+#define PIC_H (200 * 4)
 static void watch(void);
 static int command(const char* line, double t);
 static void script_step(void);
 static CRITICAL_SECTION pic_lock;
 static uint32_t pic[PIC_W * PIC_H];
 static int pic_w = 320, pic_h = 200, pic_ok;
+static double pic_mouse = 1;       /* the game's pixels to one of the picture's */
 
 static void take_picture(void) {
     int w, h;
     EnterCriticalSection(&pic_lock);
     if (dos32_frame(pic, PIC_W, PIC_H, &w, &h)) {
-        pic_w = w; pic_h = h; pic_ok = 1;
+        pic_w = w; pic_h = h; pic_ok = 1; pic_mouse = 1;
     }
+    LeaveCriticalSection(&pic_lock);
+}
+
+/* ---- the view with more pixels, wider, and between two steps (view.c) ------ */
+
+/* Settings, all off at first; the F10 menu, hurl.ini or the command line. They change what is shown, never what the
+ * game does: its own drawing runs every turn, and ours only reads its memory. */
+static int sharp = 1, wide, smooth;
+enum { VIEW_H = 159 };             /* the view's rows; under it are the gauges */
+static view_turn step_a, step_b;   /* the last two turns */
+static uint8_t raw_a[320 * VIEW_H], raw_b[320 * VIEW_H];     /* the game's own drawing of them, before it draws over it */
+static int steps;                  /* turns in a row */
+static uint32_t screen[320 * 240], colors[256];      /* the last turn's screen */
+static uint8_t over[320 * 200];    /* 1: not the view: the gauges, a message, the hand */
+static int over_ok;
+
+/* A turn began: what of the last one's screen isn't the view. */
+static void view_over(void) {
+    int w, h, n = 0;
+    over_ok = 0;
+    if ((sharp == 1 && !wide && !smooth) || steps < 2 || !dos32_frame(screen, 320, 240, &w, &h) || w != 320 || h != 200) return;
+    dos32_palette(colors);
+    memset(over, 1, sizeof over);
+    for (int i = 0; i < 320 * VIEW_H; i++) n += over[i] = screen[i] != colors[raw_a[i]];
+    if (n > 320 * VIEW_H / 2) return;                /* the map, or a picture: as it is */
+    for (int i = 321; i < 320 * (VIEW_H - 1) - 1; i++)       /* a pixel in there that matched by chance */
+        if (!over[i] && over[i - 1] && over[i + 1] && over[i - 320] && over[i + 320]) over[i] = 1;
+    over_ok = 1;
+}
+
+/* The picture `f` of the way from the last turn to this one. */
+static void view_picture(float f) {
+    static uint8_t view[PIC_W * PIC_H];
+    int k = sharp, w = (wide ? 426 : 320) * k, h = 200 * k, left = (w - 320 * k) / 2;
+    if (!over_ok) return;
+    view_draw(view, w, h, k, 0, &step_a, &step_b, smooth ? f : 0);
+    EnterCriticalSection(&pic_lock);
+    for (int y = 0; y < h; y++) {
+        uint32_t* to = pic + y * w;
+        const uint8_t* v = view + y * w;
+        for (int x = 0; x < w; x++) to[x] = colors[v[x]];
+        for (int x = 0, i = y / k * 320; x < 320; x++, i++)
+            if (over[i]) for (int c = 0; c < k; c++) to[left + x * k + c] = screen[i];
+    }
+    pic_w = w; pic_h = h; pic_ok = 1; pic_mouse = 1.0 / k;
     LeaveCriticalSection(&pic_lock);
 }
 
@@ -137,17 +185,27 @@ static char mailbox[MAX_PATH];
 #define G32(va) (*(int32_t*)dos32_mem(va))
 
 /* --watch FILE: a line per turn of the game's loop: seconds, its 54.6 Hz tick count, then the player's
- * x, y and angle, and the level. */
+ * x, y and angle, the level, his dirt and his money; with --fast, every 64th turn, a sum of all the
+ * game's memory: two runs that did the same have the same file. */
 static FILE* watching;
 static void watch(void) {
     if (!watching) return;
     uint32_t ae = (uint32_t)G32(0x421CFC);
-    fprintf(watching, "%.4f %d %d %d %d %d\n", now_s(), G32(0x421CD0), G32(ae + 0xD43A) >> 16, G32(ae + 0xD43C) >> 16,
-            G32(ae + 0xD43E) >> 16, *(int16_t*)dos32_mem(0x421D10));
+    fprintf(watching, "%.4f %d %d %d %d %d %d %d", now_s(), G32(0x421CD0), G32(ae + 0xD43A) >> 16, G32(ae + 0xD43C) >> 16,
+            G32(ae + 0xD43E) >> 16, *(int16_t*)dos32_mem(0x421D10), *(int16_t*)dos32_mem(0x421E7A), *(int16_t*)dos32_mem(0x421D28));
+    static int turns;
+    if (dos32_virtual_clock && ++turns % 64 == 0) {      /* all of the machine's memory in one number */
+        uint64_t h = 14695981039346656037u;
+        for (uint32_t a = 0; a < 0x05000000; a += 8) h = (h ^ *(uint64_t*)dos32_mem(a)) * 1099511628211u;
+        fprintf(watching, " %016llx", (unsigned long long)h);
+    }
+    fputc('\n', watching);
 }
 
 /* --route FILE: walks a level for a test run, one line at a time: "go X Y" (a map cell of 64 units, or as near as
- * it gets), "into X Y" (until a machine's menu or the exit's pictures take over), "look X Y" (turn to it), "clean N"
+ * it gets), "to X Y" (there by the shortest way through the level's own map, doors and all, round what stands in it
+ * and wide of the animals, throwing at one in front, and by way of a raincoat, an umbrella or a towel when dirty),
+ * "into X Y" (until a machine's menu or the exit's pictures take over), "look X Y" (turn to it), "clean N"
  * (face object N and throw until it is clean), "key NAME S" (held S seconds), "wait S" and "cmd LINE" (as in --keys).
  * The routes are in tests/. */
 static struct { char op[8]; int a, b; char arg[MAX_PATH]; } route[128];
@@ -159,6 +217,51 @@ static int32_t near_angle(double dx, double dy, int32_t face) {      /* how far 
     while (d > 900) d -= 1800;
     while (d < -900) d += 1800;
     return d;
+}
+/* The next step of the shortest way to cell tx,ty: the cell a straight walk from here ends in, and whether a closed
+ * door is on the first edge. Its length, two to a cell and more for what is in the way; 0 when there is none. A locked door only when there is no other, or never. */
+static uint8_t in_the_way[4096];       /* where it got stuck */
+static int way(int x, int y, int tx, int ty, int locked, int* ex, int* ey, int* door) {
+    static const int8_t DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 };
+    static int32_t cost[4096]; static int8_t to[4096]; static uint8_t add[4096], done[4096];
+    uint32_t ae = (uint32_t)G32(0x421CFC), wx = (uint32_t)G32(0x430EBC), wy = (uint32_t)G32(0x430E70);
+    memcpy(add, in_the_way, sizeof add);
+    for (int k = 1; k < 255; k++) {
+        uint32_t o = (uint32_t)G32(ae + 0xE464 + 4 * k);
+        if (!o || !*dos32_mem(o)) continue;
+        int kind = *dos32_mem(o + 0xB), c = (G32(o + 5) >> 22) * 64 + (G32(o + 3) >> 22), solid = !(*dos32_mem(o + 2) & 0x80);
+        if (c < 65 || c > 4030) continue;
+        if ((kind >= 1 && kind <= 4) || kind == 14) for (int d = -1; d <= 1; d++) for (int e = -1; e <= 1; e++) { int q = c + d * 64 + e; if (add[q] < 40) add[q] += d || e ? 2 : 8; }
+        else if (solid) add[c] = 200;
+    }
+    for (int k = 0; k < 4096; k++) cost[k] = 1 << 30;
+    memset(done, 0, sizeof done);
+    cost[ty * 64 + tx] = 0;                          /* from the end, so every cell knows its next */
+    for (;;) {
+        int c = -1;
+        for (int k = 0; k < 4096; k++) if (!done[k] && cost[k] < 1 << 30 && (c < 0 || cost[k] < cost[c])) c = k;     /* ponytail: no heap, 4096 cells once a cell */
+        if (c < 0) return 0;
+        if (c == y * 64 + x) break;
+        done[c] = 1;
+        for (int k = 0; k < 4; k++) {                /* the cell n, from which DX,DY leads to c */
+            int cx = c & 63, cy = c >> 6, nx = cx - DX[k], ny = cy - DY[k];
+            if (nx < 0 || ny < 0 || nx > 63 || ny > 63) continue;
+            int word = DX[k] ? *(uint16_t*)dos32_mem(wx + 2 * (cy * 64 + (DX[k] > 0 ? cx : nx))) : *(uint16_t*)dos32_mem(wy + 2 * ((DY[k] > 0 ? cy : ny) * 64 + cx));
+            if (word && (!(word & 0x3300) || (word & 0x4000 && !locked))) continue;
+            int n = ny * 64 + nx, more = cost[c] + 2 + add[c] + (word & 0x4000 ? 60 : word & 0x3000 ? 3 : 0) + (to[c] != k && cost[c]);
+            if (more < cost[n]) { cost[n] = more; to[n] = (int8_t)k; }
+        }
+    }
+    int k = to[y * 64 + x], cx = x, cy = y;
+    *door = -1;
+    while ((cx != tx || cy != ty) && to[cy * 64 + cx] == k) {
+        int nx = cx + DX[k], ny = cy + DY[k];
+        int word = DX[k] ? *(uint16_t*)dos32_mem(wx + 2 * (cy * 64 + (DX[k] > 0 ? nx : cx))) : *(uint16_t*)dos32_mem(wy + 2 * ((DY[k] > 0 ? ny : cy) * 64 + cx));
+        if (word & 0x3000) { if (cx == x && cy == y) { *door = k; cx = nx; cy = ny; } break; }
+        cx = nx; cy = ny;
+    }
+    *ex = cx; *ey = cy;
+    return 1 + cost[y * 64 + x];
 }
 static void route_step(void) {
     static const int KEY[6] = { 0xE04B, 0xE04D, 0xE048, 0x38, 0xE050, 0x39 };      /* left, right, up, Alt: throw, down, Space: open */
@@ -178,6 +281,49 @@ static void route_step(void) {
             int sc = key_code(name);
             dos32_key(sc, 1); held_key = sc; release_at = t + hold; route_wait = release_at + 0.4; done = 1;
         } else if (t > turned + 0.2) done = !strcmp(route[iroute].op, "into");
+        else if (!strcmp(route[iroute].op, "to")) {
+            static int cell, near_it, throwing, beat, ex, ey, door, ok, aim, aside, knock;
+            int cx = x >> 6, cy = y >> 6, tx = route[iroute].a, ty = route[iroute].b, dirt = *(int16_t*)dos32_mem(0x421E7A), foe = 0, px, py;
+            double best = 1e9;
+            if (dirt >= 40) for (int k = 16; k < 22; k++) {          /* what cleans: 16 to 21 in every level's list */
+                uint32_t o = (uint32_t)G32(ae + 0xE464 + 4 * k);
+                if (!o || !*dos32_mem(o)) continue;
+                int qx = G32(o + 3) >> 22, qy = G32(o + 5) >> 22, a, b, c, d = way(cx, cy, qx, qy, 0, &a, &b, &c);
+                if (d && (d += *dos32_mem(o + 0xB) == 10 ? 40 : 0) < best) { best = d; tx = qx; ty = qy; }      /* a towel is not much */
+            }
+            if (cell != cy * 64 + cx || ++beat % 16 == 0) { cell = cy * 64 + cx; ok = way(cx, cy, tx, ty, 1, &ex, &ey, &door); }
+            if (cx == route[iroute].a && cy == route[iroute].b && abs(x - cx * 64 - 32) < 20 && abs(y - cy * 64 - 32) < 20) done = 1;
+            else if (!ok) { printf("[route] %.1fs line %d: no way from %d,%d to %d,%d\n", t, iroute + 1, cx, cy, tx, ty); done = 1; }
+            else {
+                px = ex * 64 + 32; py = ey * 64 + 32; aside = 0;
+                if (ex != cx && abs(y - cy * 64 - 32) > 14) { aside = 1; px = cx * 64 + 32 + (ex > cx ? 12 : -12); py = cy * 64 + 32; }       /* to the middle of the way first */
+                if (ey != cy && abs(x - cx * 64 - 32) > 14) { aside = 1; py = cy * 64 + 32 + (ey > cy ? 12 : -12); px = cx * 64 + 32; }
+                best = 260; aim = 0;
+                for (int k = 1; k < 255; k++) {                      /* an animal, close */
+                    uint32_t o = (uint32_t)G32(ae + 0xE464 + 4 * k);
+                    if (!o || !*dos32_mem(o)) continue;
+                    int kind = *dos32_mem(o + 0xB), fx = G32(o + 3) >> 16, fy = G32(o + 5) >> 16;
+                    double d = hypot(fx - x, fy - y);
+                    if (((kind >= 1 && kind <= 4) || kind == 14) && d < best) { best = d; aim = near_angle(fx - x, fy - y, face); foe = 1; }
+                }
+                int turn = near_angle(px - x, py - y, face), dist = abs(px - x) + abs(py - y);
+                if (near_it > 0) near_it--;
+                else if (foe && best < 140 && still > 6 && *dos32_mem(0x4235D0) + *dos32_mem(0x4235D1)) near_it = 30, still = 0;
+                if (near_it && foe) turn = aim;                      /* it stands in the way: at it */
+                want[0] = turn < -24; want[1] = turn > 24;
+                want[2] = !near_it && abs(turn) < (dist < 100 ? 50 : 100) && dist > speed * 2;
+                if (door >= 0 && !aside && dist < 80 && abs(turn) < 60) { want[2] = dist > 60 || knock > 14; want[5] = knock < 3; knock = (knock + 1) % 44; }     /* it takes its time to open */
+                else knock = 0;
+                want[3] = foe && abs(aim) < 40 && best < 240 && ++throwing % 6 < 2;
+                still = x == lx && y == ly && want[2] ? still + 1 : near_it ? still : 0;
+                if (still > 8) {
+                    still = 0; side = 10; ++stuck;
+                    if (in_the_way[ey * 64 + ex] < 100) in_the_way[(cy + (ey > cy) - (ey < cy)) * 64 + cx + (ex > cx) - (ex < cx)] += 8;
+                    printf("[route] %.1fs stuck at %d,%d on line %d%s\n", t, x, y, iroute + 1, foe ? ", an animal" : "");
+                }
+                if (side) { want[4] = side > 5; want[2] = 0; want[stuck & 1] = side < 7; want[!(stuck & 1)] = 0; side--; }
+            }
+        }
         else {
             int go = *route[iroute].op == 'g' || *route[iroute].op == 'i', tx = route[iroute].a * 64 + 32, ty = route[iroute].b * 64 + 32;
             uint32_t o = 0;
@@ -227,16 +373,48 @@ static void read_route(const char* path) {
  * draws. The PCs it names (a 386SX to a 25 MHz 486) drew less than one picture a step; here it is one. */
 void hurl_turn(void (*lifted)(void)) {
     static int last;
+    static double began, next, cost;                 /* this turn, as the timer has it; the next picture; what one takes */
     lifted();
-    take_picture();                /* the last turn's, whole */
+    view_over();
+    if (over_ok) { if (!smooth) view_picture(0); }
+    else take_picture();           /* the last turn's, whole */
     turned = now_s();
     watch();
     if (nroute) route_step();
     while (!no_pace && (uint32_t)(G32(0x421CD0) - last) < 3 && !dos32_quit) {
-        if (!dos32_virtual_clock) Sleep(1);
+        double t = now_s(), f = (t - began) / (3 / 54.6);
+        if (over_ok && smooth && t >= next && (f < 0.05 || t + cost < began + 3 / 54.6)) {
+            next = t + 1 / 60.0;
+            view_picture(f < 0 ? 0 : f > 1 ? 1 : (float)f);
+            cost = now_s() - t;
+        } else if (!dos32_virtual_clock) Sleep(1);
         dos32_idle(dos32_virtual_clock ? 0.001 : 0);
     }
     last = G32(0x421CD0);
+    began = now_s();
+}
+
+/* The engine's drawing of the view (0x40F44C), into a buffer the game draws over and then shows. */
+static int same;
+void hurl_view(void (*lifted)(void)) {
+    static double last;
+    double t = now_s();
+    lifted();
+    if (*(int16_t*)dos32_mem(0x474F2C) || *(int16_t*)dos32_mem(0x474F26) != 319 || t > last + 0.5) steps = 0;
+    last = t;
+    step_a = step_b;
+    view_note(&step_b);
+    if (!steps++) step_a = step_b;
+    memcpy(raw_a, raw_b, sizeof raw_a);
+    memcpy(raw_b, dos32_mem((uint32_t)G32(0x474ED0)), sizeof raw_b);
+    if (same) {                 /* same: how much of the engine's view ours has, pixel for pixel, at its own size */
+        static uint8_t ours[320 * 200];
+        int n = 0;
+        view_draw(ours, 320, 200, 1, 0, &step_b, &step_b, 0);
+        for (int i = 0; i < 320 * VIEW_H; i++) n += ours[i] == raw_b[i];
+        printf("[view] %.3fs the same as the engine's: %.1f%%\n", t, n * 100.0 / (320 * VIEW_H));
+        same = 0;
+    }
 }
 
 /* A line that is not a key. 0 when it is one. */
@@ -257,6 +435,7 @@ static int command(const char* line, double t) {
         FILE* d = fopen(line + 5, "wb");
         if (d) { fwrite(dos32_mem(recomp_image_base), 1, recomp_image_size, d); fclose(d); printf("[dump] %.3fs %s\n", now_s(), line + 5); }
     }
+    else if (!strcmp(line, "same")) same = 1;
     else if (!strncmp(line, "peek ", 5)) {   /* peek ADDR N: N guest dwords */
         unsigned a = 0, n = 1;
         sscanf(line + 5, "%x %u", &a, &n);
@@ -394,13 +573,39 @@ static void on_poll(void) {
 static int hurl_frame(present_frame* f) {
     static uint32_t shown[PIC_W * PIC_H];   /* the presenter draws from it after we return */
     EnterCriticalSection(&pic_lock);
-    memcpy(shown, pic, sizeof shown);
     int w = pic_w, h = pic_h, ok = pic_ok;
+    memcpy(shown, pic, (size_t)w * h * 4);
     LeaveCriticalSection(&pic_lock);
     memset(f, 0, sizeof *f);
     f->px = shown; f->w = w; f->h = h; f->bpp = 32;
-    f->aspect_w = 4; f->aspect_h = 3;    /* 320x200: the monitor shows it as a full screen */
+    f->aspect_w = w * 5; f->aspect_h = h * 6;    /* 320x200 filled a 4:3 monitor; the wider view is as much wider */
     return ok;
+}
+
+static void hurl_mouse(double dx, double dy, int buttons) { dos32_mouse_move(dx * pic_mouse, dy * pic_mouse, buttons); }
+
+/* The F10 menu's lines, kept in hurl.ini. */
+enum { M_SHARP = 100, M_WIDE = 110, M_SMOOTH };
+static void hurl_menu(void* m) {
+    static const char* const NAMES[] = { "The game's own &pixels", "&2 x 2", "&3 x 3", "&4 x 4" };
+    HMENU sub = CreatePopupMenu();
+    for (int k = 1; k <= 4; k++) AppendMenuA(sub, MF_STRING | (sharp == k ? MF_CHECKED : 0), M_SHARP + k, NAMES[k - 1]);
+    AppendMenuA(m, MF_POPUP, (UINT_PTR)sub, "S&harper view");
+    AppendMenuA(m, MF_STRING | (wide ? MF_CHECKED : 0), M_WIDE, "&Wider view (16:9)");
+    AppendMenuA(m, MF_STRING | (smooth ? MF_CHECKED : 0), M_SMOOTH, "S&mooth motion");
+}
+static void hurl_command(int id) {
+    if (id == M_WIDE) wide = !wide;
+    else if (id == M_SMOOTH) smooth = !smooth;
+    else if (id > M_SHARP && id <= M_SHARP + 4) sharp = id - M_SHARP;
+    present_ini_set_int(present_title.section, "sharp", sharp);
+    present_ini_set_int(present_title.section, "wide", wide);
+    present_ini_set_int(present_title.section, "smooth", smooth);
+    if (id == M_WIDE && !g_present.fullscreen) {     /* the window follows the picture */
+        int w, h;
+        present_client(&w, &h);
+        present_resize(h * (wide ? 16 : 12) / 9, h);
+    }
 }
 
 #define PAD_KEYS "; H.U.R.L.'s Xbox controller (pcrecomp's mapper): each input presses a key.\r\n" \
@@ -414,7 +619,9 @@ present_hooks present_title = {
     .section = "display",
     .frame = hurl_frame,
     .key = dos32_key,
-    .mouse_move = dos32_mouse_move,
+    .mouse_move = hurl_mouse,
+    .menu = hurl_menu,
+    .command = hurl_command,
     .mute = hurl_mute,
 };
 
@@ -441,13 +648,20 @@ int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);   /* the presenter's lines, in order, in a redirected log */
     present_load_settings();             /* hurl.ini; the options below override it */
+    sharp = present_ini_int("display", "sharp", 1);
+    wide = present_ini_int("display", "wide", 0) != 0;
+    smooth = present_ini_int("display", "smooth", 0) != 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--headless")) headless = 1;
         else if (!strcmp(argv[i], "--classic")) {      /* the monitor's plain pixels, whatever the ini says */
             present_title.section = "classic";     /* what is changed here is saved there: the player's settings stay */
             char* v[] = { argv[0], "--scale", "nearest", "--look", "natural" };
             for (int k = 1; k < 5; k++) present_arg(5, v, &k);
+            sharp = 1; wide = smooth = 0;
         }
+        else if (!strcmp(argv[i], "--sharp") && i + 1 < argc) sharp = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--wide")) wide = 1;
+        else if (!strcmp(argv[i], "--smooth")) smooth = 1;
         else if (present_arg(argc, argv, &i)) {}   /* --scale, --fullscreen, --gdi... */
         else if (!strcmp(argv[i], "--log")) cfg.log = 1;
         else if (!strcmp(argv[i], "--mute")) mute = 1;
@@ -470,10 +684,13 @@ int main(int argc, char** argv) {
         else {
             printf("usage: hurl [--game DIR] [--data DIR] [--args A] [--headless] [--seconds S] [--watchdog S]\n"
                    "       [--shot S FILE] [--keys \"S:key,...\"] [--mailbox FILE] [--log] [--mute] [--wav FILE] [--watch FILE] [--route FILE] [--fast] [--no-pace]\n"
-                   "       [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--classic] [--gdi] [--no-pad]\n");
+                   "       [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--classic] [--gdi] [--no-pad]\n"
+                   "       [--sharp 1..4] [--wide] [--smooth]\n");
             return 1;
         }
     }
+    if (sharp < 1 || sharp > 4) sharp = 1;
+    if (wide) { present_title.shape_w = 16; present_title.shape_h = 9; }
     static char root[MAX_PATH], src[MAX_PATH], path[MAX_PATH + 20], from[MAX_PATH + 280], to[MAX_PATH + 280], tail[120];
     WIN32_FIND_DATAA fd;
     GetFullPathNameA(data, MAX_PATH, root, NULL);

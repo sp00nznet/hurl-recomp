@@ -47,6 +47,7 @@ FORCED = {'hurl': []}
 # Functions the host takes over (src/runtime): address -> C name. The host's
 # function gets the lifted one, to call or not.
 OVERRIDES = {'hurl': {0x40A82C: 'hurl_entry',     # the program's entry
+                      0x40F44C: 'hurl_view',      # draws the 3D view into the game's own buffer
                       0x403448: 'hurl_turn'}}     # called once a turn of the loop a level runs in
 
 

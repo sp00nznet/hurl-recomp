@@ -45,6 +45,39 @@ there is one picture and one reading of the keys to a step. `--no-pace` leaves t
 The menus and films wait by the timer and draw straight to the screen; the host takes their picture 70 times a
 second. A level's is taken when the game has copied it whole, so it never tears.
 
+## The view with more pixels, wider, and smooth
+
+The engine's drawing (`0x40F44C`) is written for 320 columns: a table of 1,800 angles gives it a ray every fifth of a
+degree, its tables and buffers have that width, and it moves the doors as it goes. It can't be asked
+for 640 columns, or to run twice in a turn. So it runs as it always did, and `src/runtime/view.c` draws the same scene
+once more for the window, out of the game's memory, which it only reads: the maps of walls, floors and ceilings,
+the bitmaps, the doors, the objects. It was written from this program's own disassembly.
+
+It does the engine's arithmetic, with fractions where that rounds:
+
+- a ray per column, a fifth of a degree apart at 1x, a tenth at 2x. 426 columns are 85 degrees where the
+  engine shows 64; the engine's own columns stay where they were, in the middle;
+- a wall is 64 * 256 / d rows high, with the eye at 31 of its 64; a texel is as long as it was, there are only more
+  screen pixels to it. Nothing is smoothed or invented;
+- the engine draws floors and ceilings at half the width, and a row of floor a little nearer than the foot of the
+  wall in that row; ours is drawn whole and meets the wall;
+- objects stand 10 columns to the right of where their angle puts them. That is the engine's (it adds 170, not 160),
+  and is kept.
+
+At 320x200 between 36 and 87 % of the pixels are the engine's own, by the place (the mailbox's `same`); the rest differ by a texel's
+rounding, mostly on floors.
+
+What the game draws over the view (messages, the hand, the map in the corner) is found by comparing the
+screen with the engine's view, and laid over ours, each pixel as a block. Where more than half is different,
+as on the menus, the story or the slobbed screen, the game's own picture is shown.
+
+**Smooth motion** draws up to 60 pictures a second on the way from the last turn to this one: the player, his angle,
+the doors, the objects. So the picture is up to one turn (55 ms) later than without it. What jumps is not drawn on its
+way, and animals still change their pose 18 times a second or less.
+
+None of the three touches the game. `tests/level1.route`, played in 330 s of the game's time with each of them, with all
+and with none, leaves the same `--watch` file, with its sums over the whole memory.
+
 ## Addresses
 
 For whoever goes on. Words unless said.
@@ -64,9 +97,12 @@ For whoever goes on. Words unless said.
 | 0x421CD0 (dword) | the tick count |
 | 0x421D10, 0x421D12 | the level; what you throw |
 | 0x421D28 | the money, in cents |
+| 0x421E7A | the player's dirt; at 79 he is slobbed. A raincoat or an umbrella takes all of it away, a towel 10, a shower 2 for 2 cents |
 | 0x4235D0, 0x4235D1 (bytes) | balloons, soap |
 | 0x421F9F + 5 * N | object N's dirt, 0 when it is clean |
 | [0x421CFC] + 0xD43C, + 0xD43E, + 0xD440 | the player's x and y (64 to a cell) and angle (1,800 to a circle) |
+| [0x474ED0] (dword) | the view as the engine drew it, 320 bytes to a row, before the gauges and messages |
+| [0x430E70], [0x430EBC], [0x430EB4] (dwords) | the walls on the cells' top edges, on their left edges; the engine's own block, with the doors |
 | [0x421CFC] + 0xE464 + 4 * N (dword) | object N: +0 in use, +5 x, +7 y, +0Bh its kind |
 
 A level's map is 64 by 64 cells, in words: the walls on the cells' top edges, the objects, the walls on the cells' left
