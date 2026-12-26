@@ -28,7 +28,7 @@ recompiled program's own frames, in a headless run or a window on a Windows VM.
 | The window | works on a VM's desktop: scalings, vivid color, F11 fullscreen, F10's menu, settings kept in `hurl.ini`; what is changed under `--classic` is kept apart. That desktop has no graphics card: Direct3D ran in software |
 | The mouse | works in the window: turning, walking, the button throws |
 | An Xbox pad | works with a stand-in for XInput: menus, walking, throwing, choosing what to throw, the map, the menu |
-| `Setup.cmd` | works from a fresh clone on a Windows VM, from the zip, tools already there: it fetched pcrecomp from GitHub, built in 39 s, and the exe it built walked in level 1. A pcrecomp that is too old is refused and left as it is. `launcher.json` passes the launcher's own manifest code. Installing the tools, and an install from the launcher's window, are untested |
+| `Setup.cmd` | works from a fresh clone on a Windows VM, from the zip, tools already there: it fetched pcrecomp from GitHub (`1ed45b6`), took 45 s in all, and with `-g` the exe it built played level 1 to its exit, the same with the view settings and without. A pcrecomp that is too old is refused and left as it is. `launcher.json` passes the launcher's own manifest code. Installing the tools, and an install from the launcher's window, are untested |
 | A real screen, a real pad, a listener | untested |
 | `SETD.EXE`, `SETM.EXE` and the disc's sound drivers | not run: the host answers in their place |
 | Linux, macOS | no |
