@@ -3,7 +3,7 @@
 
 CD is an image (.iso, or a .cue with its .bin), a .zip that holds one, whatever it is called in there, or the
 drive or a folder with the disc's files. GAMEDIR/HURL gets the files of the disc's root, what the game reads as
-it runs. The other folders (another game, the sound setup's art) stay on the disc.
+it runs. The other folders stay on the disc.
 """
 import io
 import os

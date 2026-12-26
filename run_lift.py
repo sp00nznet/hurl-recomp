@@ -5,7 +5,7 @@ H.EXE is one Watcom C 32-bit program for DOS/4GW, built on the ACK-3D ray caster
 pcrecomp's LE front end (tools/le/le_parse.py) lays the objects out at LOAD_BASE with every fixup
 applied; disasm32 finds the functions, lift32 lifts them with dos=True (int,
 port I/O, cli/sti and segment loads call the DOS host, runtime/dos32), and
-generate.py writes the chunks. The driver is Earthworm Jim's.
+generate.py writes the chunks.
 
 Output goes to src/recomp/gen/hurl/, which is gitignored: it is derived from
 the game binary and never distributed.

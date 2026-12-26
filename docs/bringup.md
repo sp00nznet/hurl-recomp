@@ -2,8 +2,8 @@
 
 ## The disc
 
-The US CD of 1995: one data track, no CD audio. This copy is the image in a zip, 19,048,448 bytes. The root's 178
-files are the game and its sound setup; `DIGGERS` is another game, which `tools/unpack.py` leaves on the disc.
+The US CD of 1995: one data track, no CD audio. The image is 19,048,448 bytes. The root's 178
+files are the game and its sound setup; `tools/unpack.py` leaves the other folders on the disc.
 
 | File | |
 |---|---|

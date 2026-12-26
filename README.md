@@ -78,8 +78,8 @@ Pick up trash: it is money, and the machines that say *Trade 4 Trash* sell ballo
 
 **It works by every test, and nobody has played it by hand yet.** All testing so far was by script, on virtual machines
 without a graphics card or speakers: the logo, the menus, all ten levels, saving, the music and the effects. Scripts
-play levels 1 and 9 to their exits with the game's own `-g` switch on, under which nothing sticks to you, and walk
-most of the others. If you play it, please say how it goes.
+play levels 1, 5 and 9 to their exits, but only with the game's own `-g` switch on, under which nothing sticks to
+you: without it no script has finished a level. They walk most of the others. If you play it, please say how it goes.
 
 The full table is [docs/STATUS.md](docs/STATUS.md).
 
